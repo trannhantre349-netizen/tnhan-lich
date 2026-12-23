@@ -67,13 +67,24 @@ ok('quét CSP/XSS/zero-CDN/từ cấm/inline style hoàn tất', true);
 // --- 3. ASSETS trong service-worker.js tồn tại thật, CACHE đúng tên ---
 const sw = readFileSync(join(root, 'service-worker.js'), 'utf8');
 const m = sw.match(/const CACHE = ['"]([^'"]+)['"]/);
-ok('CACHE là tnhan-lich-v2', !!m && m[1] === 'tnhan-lich-v2', m && m[1]);
+ok('CACHE là tnhan-lich-v3', !!m && m[1] === 'tnhan-lich-v3', m && m[1]);
 const assetsBlock = sw.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/);
 let assets = [];
 if (assetsBlock) assets = [...assetsBlock[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
-ok('ASSETS có đủ 14 mục', assets.length === 14, assets.length + ' asset');
+ok('ASSETS có đủ 15 mục', assets.length === 15, assets.length + ' asset');
 const missing = assets.filter((a) => a.indexOf('tests/') >= 0 || !existsSync(join(root, a === './' ? 'index.html' : a)));
 ok('mọi ASSETS tồn tại trên đĩa và không chứa tests/', missing.length === 0, missing.join(', '));
+
+// --- 3b. data/family-events.json hợp lệ + trong ASSETS + CSP connect-src 'self' ---
+const dataPath = join(root, 'data', 'family-events.json');
+ok('data/family-events.json tồn tại', existsSync(dataPath));
+let dataJson = null;
+try { dataJson = JSON.parse(readFileSync(dataPath, 'utf8')); } catch (e) { /* bỏ qua */ }
+ok('family-events.json là JSON hợp lệ đúng schema', !!dataJson && dataJson.version === 1 && dataJson.app === 'tnhan-lich' && Array.isArray(dataJson.events) && Array.isArray(dataJson.deletedIds), dataJson ? 'version=' + dataJson.version : 'parse fail');
+ok('family-events.json nằm trong ASSETS', assets.indexOf('./data/family-events.json') >= 0);
+const htmlText = readFileSync(join(root, 'index.html'), 'utf8');
+const cspOk = /connect-src\s+'self'/.test(htmlText) && !/connect-src[^;]*https?:/.test(htmlText);
+ok("CSP giữ connect-src 'self', không domain ngoài", cspOk);
 
 // --- 4. Unit test js/lunar.js ---
 const L = require(join(root, 'js/lunar.js'));

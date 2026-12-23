@@ -57,7 +57,7 @@
     'Học một biết mười.',
     'Gia đình êm ấm, nền nếp vui vẻ.',
     'Nhà có ba đời sống êm, nhà vui tiếng cười nói khắp ngõ xóm.',
-    'Bố mẹ công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra.',
+    'Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra.',
     'Lá lành đùm lá rách, lá rách đùm lá rách.',
     'Một người làm quan, cả họ được nhờ.',
     'Người sinh việc trồng cây, trời sinh việc đánh răng.',

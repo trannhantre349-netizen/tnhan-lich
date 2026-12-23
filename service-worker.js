@@ -1,4 +1,4 @@
-const CACHE = "tnhan-lich-v2";
+const CACHE = "tnhan-lich-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -13,7 +13,8 @@ const ASSETS = [
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./assets/icon-192.png",
-  "./assets/icon-512.png"
+  "./assets/icon-512.png",
+  "./data/family-events.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -34,7 +35,22 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (url.protocol !== "http:" && url.protocol !== "https:") return;
   if (url.origin !== self.location.origin) return;
+
+  // family-events.json: Network-First để file JSON mới push lên được nhận ngay
+  if (url.pathname.endsWith("/data/family-events.json")) {
+    event.respondWith(
+      fetch(req, { cache: "no-store" }).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((cached) => cached || caches.match("./data/family-events.json")))
+    );
+    return;
+  }
 
   if (req.mode === "navigate") {
     event.respondWith(

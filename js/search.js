@@ -118,7 +118,7 @@
     els.overlay.classList.remove('is-hidden');
     els.input.value = '';
     renderResults('');
-    setTimeout(() => els.input.focus(), 30);
+    setTimeout(() => els.input.focus({ preventScroll: true }), 30);
   }
   function close() {
     if (els) els.overlay.classList.add('is-hidden');

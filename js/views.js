@@ -83,7 +83,7 @@
 
     const meta = h('div', 'bloc-meta');
     meta.appendChild(h('span', '', 'Tiết khí: ' + info.solarTerm));
-    meta.appendChild(h('span', '', 'Tiết kế: ' + info.nextSolarTerm));
+    meta.appendChild(h('span', '', 'Tiết kế tiếp: ' + info.nextSolarTerm));
     if (lun.day === 1) meta.appendChild(chip('Mùng 1', 'chip-red'));
     if (lun.day === 15) meta.appendChild(chip('Rằm', 'chip-gold'));
     holidays.forEach((hh) => meta.appendChild(chip(hh.name, 'chip-red')));
@@ -753,6 +753,43 @@
       render(ctx);
     }
     mount.appendChild(bk);
+
+    // --- Đồng bộ file GitHub ---
+    const sync = h('section', 'card');
+    sync.appendChild(h('h2', 'card-title', 'Đồng bộ file GitHub (data/family-events.json)'));
+    sync.appendChild(h('p', 'note', 'Chỉ nên ghi tên ngắn gọn (VD: Giỗ ông nội, Sinh nhật mẹ) — không ghi SĐT, địa chỉ hay ghi chú riêng tư nếu repo để công khai.'));
+    sync.appendChild(h('p', 'note', 'Quy trình 3 bước: 1) Xuất file → 2) Chép đè vào data/family-events.json trong repo → 3) git push. Máy khác mở app sẽ tự nhận ngày mới.'));
+    const stripLab = h('label', 'check-row');
+    const stripChk = document.createElement('input');
+    stripChk.type = 'checkbox';
+    stripChk.checked = true;
+    stripLab.appendChild(stripChk);
+    stripLab.appendChild(h('span', '', 'Bỏ ghi chú chi tiết khi xuất file GitHub'));
+    sync.appendChild(stripLab);
+    const syncRow = h('div', 'actions');
+    syncRow.appendChild(btn('Xuất family-events.json', 'btn btn-primary', () => {
+      S.downloadFile('family-events.json', S.buildRepoFamilyEventsPayload({ stripNotes: stripChk.checked }), 'application/json');
+    }));
+    const syncMsg = h('p', 'note', '');
+    const checkBtn = btn('Kiểm tra cập nhật ngay', 'btn btn-ghost', () => {
+      checkBtn.disabled = true;
+      const p = (root.TNhanAppSync ? root.TNhanAppSync(true) : S.syncFromRepo());
+      Promise.resolve(p).then((r) => {
+        checkBtn.disabled = false;
+        if (!r || !r.ok) { syncMsg.textContent = 'Không tải được file đồng bộ (offline hoặc file chưa có).'; return; }
+        if (r.changed) {
+          const n = (r.added || 0) + (r.updated || 0) + (r.removed || 0);
+          syncMsg.textContent = 'Có thay đổi: +' + (r.added || 0) + ' mới, ' + (r.updated || 0) + ' sửa, ' + (r.removed || 0) + ' xóa.';
+          render(ctx);
+        } else {
+          syncMsg.textContent = 'Đã có đủ ngày mới nhất.';
+        }
+      }).catch(() => { checkBtn.disabled = false; syncMsg.textContent = 'Lỗi khi đồng bộ.'; });
+    });
+    syncRow.appendChild(checkBtn);
+    sync.appendChild(syncRow);
+    sync.appendChild(syncMsg);
+    mount.appendChild(sync);
 
     // --- Dữ liệu mẫu & xóa ---
     const data = h('section', 'card');

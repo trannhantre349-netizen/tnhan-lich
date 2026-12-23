@@ -93,8 +93,24 @@
     // Search
     if (root.TNhanSearch) root.TNhanSearch.init();
 
-    // Render tab đầu tiên
+    // Render tab đầu tiên (ngay từ localStorage)
     V.render(ctx);
+
+    // Đồng bộ family-events.json từ repo (network-first, lỗi thì bỏ qua êm dịu)
+    function syncAndNotify(manual) {
+      return S.syncFromRepo().then((r) => {
+        if (r && r.ok && r.changed) {
+          V.render(ctx);
+          const n = (r.added || 0) + (r.updated || 0) + (r.removed || 0);
+          toast('Đã cập nhật ' + n + ' ngày từ dữ liệu gia đình');
+          return r;
+        }
+        return r;
+      });
+    }
+    syncAndNotify(false).catch(() => {});
+
+    root.TNhanAppSync = syncAndNotify;
 
     // Service Worker
     if ('serviceWorker' in navigator) {
@@ -110,6 +126,7 @@
   }
 
   root.TNhanApp = { init, goTab, openGuide, closeGuide, toast };
+  // syncNow được gán trong init (cần ctx/render sẵn sàng)
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

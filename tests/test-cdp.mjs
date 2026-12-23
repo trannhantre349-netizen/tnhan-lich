@@ -366,15 +366,90 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await sleep(400);
 
+    // ===== v3: đồng bộ family-events.json (merge logic, không gọi mạng/không ghi file thật) =====
+    // Dọn state sạch cho test merge
+    await ev(`TNhanStore.clearEvents();localStorage.removeItem('tnhan_lich_v1_deleted_repo_ids');true`);
+
+    // A) Máy mới: merge payload repo → hiện đủ ngày hợp lệ, bỏ qua mục lỗi
+    const payloadA = {
+      version: 1, app: 'tnhan-lich', updatedAt: 100000,
+      events: [
+        { id: 'r1', title: 'Giỗ ông nội', calendarType: 'lunar', day: 10, month: 3, year: null, isLeap: false, category: 'memorial', note: '', createdAt: 'x', updatedAt: 90000 },
+        { id: 'r2', title: 'Sinh nhật mẹ', calendarType: 'solar', day: 8, month: 3, year: null, isLeap: false, category: 'birthday', note: '', createdAt: 'x', updatedAt: 95000 },
+        { id: 'bad', title: '', calendarType: 'lunar', day: 1, month: 1 }
+      ],
+      deletedIds: []
+    };
+    const rA = await ev(`TNhanStore.mergeRepoEvents(${JSON.stringify(JSON.stringify(payloadA))})`);
+    const cntA = await ev(`TNhanStore.listEvents().length`);
+    rep('merge repo: máy mới nhận đủ 2 ngày hợp lệ (bỏ mục lỗi)', rA && rA.added === 2 && cntA === 2, JSON.stringify(rA) + ' count=' + cntA);
+
+    // B) Conflict: local updatedAt mới hơn → giữ local; repo mới hơn → cập nhật; id mới → thêm
+    await ev(`(function(){var evs=TNhanStore.listEvents();var e=evs.find(function(x){return x.id==='r1'});e.updatedAt=200000;e.title='Giỗ ông nội (bản local)';localStorage.setItem('tnhan_lich_v1_events',JSON.stringify(evs));return true})()`);
+    const payloadB = {
+      version: 1, app: 'tnhan-lich', updatedAt: 300000,
+      events: [
+        { id: 'r1', title: 'Giỗ ông nội (repo mới)', calendarType: 'lunar', day: 10, month: 3, year: null, isLeap: false, category: 'memorial', note: '', createdAt: 'x', updatedAt: 300000 },
+        { id: 'r1', title: 'Giỗ ông nội (repo cũ hơn)', calendarType: 'lunar', day: 11, month: 3, year: null, isLeap: false, category: 'memorial', note: '', createdAt: 'x', updatedAt: 50000 },
+        { id: 'r3', title: 'Ngày cưới', calendarType: 'solar', day: 20, month: 11, year: null, isLeap: false, category: 'anniversary', note: '', createdAt: 'x', updatedAt: 150000 }
+      ],
+      deletedIds: []
+    };
+    const rB = await ev(`TNhanStore.mergeRepoEvents(${JSON.stringify(JSON.stringify(payloadB))})`);
+    const checkB = await ev(`(function(){var evs=TNhanStore.listEvents();var r1=evs.find(function(x){return x.id==='r1'});var r3=evs.find(function(x){return x.id==='r3'});return {r1title:r1&&r1.title,r1day:r1&&r1.day,r3:!!r3,count:evs.length}})()`);
+    rep('merge repo: repo mới hơn ghi đè, bản cũ hơn không đè, id mới thêm',
+      rB && rB.updated === 1 && rB.added === 1 && checkB.r1title === 'Giỗ ông nội (repo mới)' && checkB.r1day === 10 && checkB.r3 === true && checkB.count === 3,
+      JSON.stringify(rB) + ' ' + JSON.stringify(checkB));
+
+    // C) Xóa local → payload repo cũ không hồi sinh
+    await ev(`(function(){var evs=TNhanStore.listEvents();var e=evs.find(function(x){return x.id==='r3'});TNhanStore.removeEvent('r3');return true})()`);
+    const payloadC = {
+      version: 1, app: 'tnhan-lich', updatedAt: 160000,
+      events: [{ id: 'r3', title: 'Ngày cưới', calendarType: 'solar', day: 20, month: 11, year: null, isLeap: false, category: 'anniversary', note: '', createdAt: 'x', updatedAt: 150000 }],
+      deletedIds: []
+    };
+    const rC = await ev(`TNhanStore.mergeRepoEvents(${JSON.stringify(JSON.stringify(payloadC))})`);
+    const hasR3 = await ev(`TNhanStore.listEvents().some(function(x){return x.id==='r3'})`);
+    rep('xóa local → payload cũ không hồi sinh r3', rC && rC.added === 0 && hasR3 === false, JSON.stringify(rC) + ' hasR3=' + hasR3);
+
+    // D) deletedIds từ repo → máy kia xóa đúng
+    const payloadD = { version: 1, app: 'tnhan-lich', updatedAt: 400000, events: [], deletedIds: ['r1'] };
+    const rD = await ev(`TNhanStore.mergeRepoEvents(${JSON.stringify(JSON.stringify(payloadD))})`);
+    const hasR1 = await ev(`TNhanStore.listEvents().some(function(x){return x.id==='r1'})`);
+    const delHas = await ev(`TNhanStore.getDeletedMap()['r1']>0`);
+    rep('deletedIds repo → xóa local + ghi deleted map', rD && rD.removed === 1 && hasR1 === false && delHas === true, JSON.stringify(rD));
+
+    // E) buildRepoFamilyEventsPayload stripNotes
+    await ev(`TNhanStore.addEvent({title:'Test ghi chú',calendarType:'solar',day:1,month:1,category:'other',note:'ghi chú riêng tư'});true`);
+    const payloadStrip = await ev(`TNhanStore.buildRepoFamilyEventsPayload({stripNotes:true})`);
+    const payloadKeep = await ev(`TNhanStore.buildRepoFamilyEventsPayload({stripNotes:false})`);
+    const pS = JSON.parse(payloadStrip), pK = JSON.parse(payloadKeep);
+    const evS = pS.events.find((e) => e.title === 'Test ghi chú');
+    const evK = pK.events.find((e) => e.title === 'Test ghi chú');
+    rep('payload stripNotes=true làm rỗng note, false giữ note',
+      evS && evS.note === '' && evK && evK.note === 'ghi chú riêng tư' && pS.deletedIds.length >= 1 && Array.isArray(pS.events),
+      'strip=' + (evS && evS.note) + ' keep=' + (evK && evK.note));
+
+    // F) UI: card đồng bộ hiện ở tab Cài đặt + nút kiểm tra chạy êm
+    await goTab('settings'); await sleep(400);
+    const syncCard = await ev(`document.getElementById('body-settings').textContent.indexOf('Đồng bộ file GitHub')>=0`);
+    rep('tab Cài đặt có khung Đồng bộ GitHub', !!syncCard);
+    await ev(`(function(){var bs=[].slice.call(document.querySelectorAll('#body-settings button'));var b=bs.find(function(x){return x.textContent.indexOf('Kiểm tra cập nhật')>=0});if(b){b.click();return true}return false})()`);
+    await sleep(1200);
+    const syncMsg = await ev(`(function(){var ps=[].slice.call(document.querySelectorAll('#body-settings .note'));var p=ps.find(function(x){return /mới nhất|thay đổi|Không tải/.test(x.textContent)});return p?p.textContent:''})()`);
+    rep('nút Kiểm tra cập nhật phản hồi', /mới nhất|thay đổi|Không tải/.test(syncMsg), syncMsg.slice(0, 120));
+    // dọn lại state test
+    await ev(`TNhanStore.clearEvents();localStorage.removeItem('tnhan_lich_v1_deleted_repo_ids');true`);
+
     // ===== Service Worker cache =====
     const cacheKeys = await waitFor(async () => {
       const ks = await ev(`caches.keys()`);
-      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v2') >= 0 ? ks : null;
+      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v3') >= 0 ? ks : null;
     }, 20000);
-    rep('SW cache tnhan-lich-v2 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
+    rep('SW cache tnhan-lich-v3 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
     if (cacheKeys) {
-      const n = await ev(`caches.open('tnhan-lich-v2').then(function(c){return c.keys()}).then(function(r){return r.length})`);
-      rep('cache chứa đủ asset (>=14)', n >= 14, String(n));
+      const n = await ev(`caches.open('tnhan-lich-v3').then(function(c){return c.keys()}).then(function(r){return r.length})`);
+      rep('cache chứa đủ asset (>=15)', n >= 15, String(n));
     }
 
     // ===== lỗi console / unhandled rejection =====

@@ -9,6 +9,7 @@
   const P = 'tnhan_lich_v1_';
   const KEY_EVENTS = P + 'events';
   const KEY_SETTINGS = P + 'settings';
+  const KEY_DELETED = P + 'deleted_repo_ids';
 
   const CATEGORIES = {
     birthday: 'Sinh nhật',
@@ -82,7 +83,8 @@
       isLeap: !!e.isLeap,
       category: CATEGORIES[e.category] ? e.category : 'other',
       note: typeof e.note === 'string' ? e.note.slice(0, 500) : '',
-      createdAt: e.createdAt || new Date().toISOString()
+      createdAt: e.createdAt || new Date().toISOString(),
+      updatedAt: e.updatedAt ? Number(e.updatedAt) : Date.now()
     };
   }
 
@@ -90,6 +92,7 @@
     const err = validateEvent(input);
     if (err) return { ok: false, error: err };
     const ev = normalizeEvent(input);
+    ev.updatedAt = Date.now();
     const arr = listEvents();
     arr.push(ev);
     saveEvents(arr);
@@ -105,18 +108,42 @@
     const ev = normalizeEvent(input);
     ev.id = id;
     ev.createdAt = arr[idx].createdAt || ev.createdAt;
+    ev.updatedAt = Date.now();
     arr[idx] = ev;
     saveEvents(arr);
     return { ok: true, event: ev };
   }
 
+  // ID các sự kiện đã xóa cục bộ (kèm timestamp) — chống "hồi sinh" khi repo còn bản cũ
+  function getDeletedMap() {
+    const raw = readJSON(KEY_DELETED, {});
+    const out = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      Object.keys(raw).forEach((k) => { const t = Number(raw[k]); if (k && t > 0) out[k] = t; });
+    }
+    return out;
+  }
+  function saveDeletedMap(map) { writeJSON(KEY_DELETED, map); }
+
   function removeEvent(id) {
-    const arr = listEvents().filter((e) => e.id !== id);
-    saveEvents(arr);
-    return arr;
+    const arr = listEvents();
+    const existed = arr.some((e) => e.id === id);
+    const next = arr.filter((e) => e.id !== id);
+    saveEvents(next);
+    if (existed) {
+      const map = getDeletedMap();
+      map[id] = Date.now();
+      saveDeletedMap(map);
+    }
+    return next;
   }
 
   function clearEvents() {
+    // Đánh dấu mọi id hiện có là đã xóa để payload repo cũ không "hồi sinh" chúng
+    const map = getDeletedMap();
+    const now = Date.now();
+    listEvents().forEach((e) => { if (e.id) map[e.id] = now; });
+    saveDeletedMap(map);
     saveEvents([]);
   }
 
@@ -317,6 +344,131 @@
     return merged.join('\r\n') + '\r\n';
   }
 
+  // ---------- Đồng bộ qua data/family-events.json (repo GitHub) ----------
+  // Merge payload repo vào localStorage. Trả về { ok, added, updated, removed }.
+  function mergeRepoEvents(payload) {
+    let data = payload;
+    if (typeof payload === 'string') {
+      try { data = JSON.parse(payload); } catch (e) {
+        return { ok: false, error: 'JSON không hợp lệ', added: 0, updated: 0, removed: 0 };
+      }
+    }
+    let repoEvents = [];
+    let repoDeleted = [];
+    let repoUpdatedAt = 0;
+    if (Array.isArray(data)) {
+      repoEvents = data;
+    } else if (data && typeof data === 'object') {
+      if (Array.isArray(data.events)) repoEvents = data.events;
+      if (Array.isArray(data.deletedIds)) repoDeleted = data.deletedIds;
+      repoUpdatedAt = Number(data.updatedAt) || 0;
+    } else {
+      return { ok: false, error: 'Payload không đúng định dạng', added: 0, updated: 0, removed: 0 };
+    }
+
+    const res = { ok: true, added: 0, updated: 0, removed: 0 };
+    const local = listEvents();
+    const byId = new Map();
+    local.forEach((e) => { if (e.id) byId.set(e.id, e); });
+    const deletedMap = getDeletedMap();
+    let deletedChanged = false;
+    let eventsChanged = false;
+    const now = Date.now();
+
+    // deletedIds từ repo (string hoặc {id, deletedAt})
+    const repoDeletedSet = new Set();
+    repoDeleted.forEach((d) => {
+      const id = typeof d === 'string' ? d : (d && typeof d === 'object' ? d.id : null);
+      if (!id) return;
+      repoDeletedSet.add(id);
+      const ev = byId.get(id);
+      if (ev && (Number(ev.updatedAt) || 0) <= repoUpdatedAt) {
+        byId.delete(id);
+        eventsChanged = true;
+        res.removed++;
+        if (!(id in deletedMap)) { deletedMap[id] = now; deletedChanged = true; }
+      }
+    });
+
+    // events từ repo
+    repoEvents.forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      if (validateEvent(raw)) return;
+      const id = typeof raw.id === 'string' && raw.id ? raw.id : null;
+      if (!id || repoDeletedSet.has(id)) return;
+      const repoTs = Number(raw.updatedAt) || repoUpdatedAt || 0;
+      const localEv = byId.get(id);
+      if (!localEv) {
+        // Chống hồi sinh: id đã bị xóa cục bộ với timestamp mới hơn bản repo
+        const delTs = deletedMap[id];
+        if (delTs != null && delTs > repoTs) return;
+        const clone = normalizeEvent(raw);
+        clone.id = id;
+        clone.updatedAt = repoTs || clone.updatedAt;
+        byId.set(id, clone);
+        eventsChanged = true;
+        res.added++;
+        return;
+      }
+      // Cả hai đều có: repo mới hơn mới ghi đè
+      if (repoTs > (Number(localEv.updatedAt) || 0)) {
+        const clone = normalizeEvent(raw);
+        clone.id = id;
+        clone.createdAt = localEv.createdAt || clone.createdAt;
+        clone.updatedAt = repoTs || clone.updatedAt;
+        byId.set(id, clone);
+        eventsChanged = true;
+        res.updated++;
+      }
+    });
+
+    if (deletedChanged) saveDeletedMap(deletedMap);
+    if (eventsChanged) saveEvents(Array.from(byId.values()));
+    return res;
+  }
+
+  // Payload chuẩn để xuất lên repo (sort theo id cho diff gọn; stripNotes bỏ ghi chú tự do)
+  function buildRepoFamilyEventsPayload(opts) {
+    opts = opts || {};
+    const strip = opts.stripNotes !== false;
+    const events = listEvents().map((e) => {
+      const c = Object.assign({}, e);
+      c.updatedAt = Number(c.updatedAt) || 0;
+      if (strip) c.note = '';
+      return c;
+    }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const deletedIds = Object.keys(getDeletedMap()).sort();
+    return JSON.stringify({
+      version: 1,
+      app: 'tnhan-lich',
+      updatedAt: Date.now(),
+      events,
+      deletedIds
+    }, null, 2);
+  }
+
+  // Tải ./data/family-events.json (network-first) rồi merge. Lỗi → bỏ qua êm dịu.
+  function syncFromRepo() {
+    if (typeof fetch !== 'function') return Promise.resolve({ ok: false, skipped: true });
+    return fetch('./data/family-events.json', { cache: 'no-store' })
+      .then((res) => {
+        if (!res || !res.ok) return { ok: false, skipped: true, status: res ? res.status : 0 };
+        return res.json();
+      })
+      .then((data) => {
+        if (data == null) return { ok: false, skipped: true };
+        const r = mergeRepoEvents(data);
+        return {
+          ok: true,
+          added: r.added || 0,
+          updated: r.updated || 0,
+          removed: r.removed || 0,
+          changed: (r.added + r.updated + r.removed) > 0
+        };
+      })
+      .catch(() => ({ ok: false, skipped: true }));
+  }
+
   function downloadFile(name, content, mime) {
     const blob = new Blob([content], { type: mime || 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
@@ -333,6 +485,7 @@
     getSettings, setSettings,
     listEvents, addEvent, updateEvent, removeEvent, clearEvents,
     validateEvent, normalizeEvent, nextOccurrence, ageInfo,
+    getDeletedMap, mergeRepoEvents, buildRepoFamilyEventsPayload, syncFromRepo,
     exportJSON, importJSON,
     eventToICS, eventsToICS, downloadFile
   };

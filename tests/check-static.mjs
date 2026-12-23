@@ -67,7 +67,7 @@ ok('quét CSP/XSS/zero-CDN/từ cấm/inline style hoàn tất', true);
 // --- 3. ASSETS trong service-worker.js tồn tại thật, CACHE đúng tên ---
 const sw = readFileSync(join(root, 'service-worker.js'), 'utf8');
 const m = sw.match(/const CACHE = ['"]([^'"]+)['"]/);
-ok('CACHE là tnhan-lich-v3', !!m && m[1] === 'tnhan-lich-v3', m && m[1]);
+ok('CACHE là tnhan-lich-v4', !!m && m[1] === 'tnhan-lich-v4', m && m[1]);
 const assetsBlock = sw.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/);
 let assets = [];
 if (assetsBlock) assets = [...assetsBlock[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
@@ -85,6 +85,9 @@ ok('family-events.json nằm trong ASSETS', assets.indexOf('./data/family-events
 const htmlText = readFileSync(join(root, 'index.html'), 'utf8');
 const cspOk = /connect-src\s+'self'/.test(htmlText) && !/connect-src[^;]*https?:/.test(htmlText);
 ok("CSP giữ connect-src 'self', không domain ngoài", cspOk);
+
+// --- 3c. README.md tiếng Việt tồn tại ---
+ok('README.md tồn tại và có nội dung', existsSync(join(root, 'README.md')) && readFileSync(join(root, 'README.md'), 'utf8').length > 200);
 
 // --- 4. Unit test js/lunar.js ---
 const L = require(join(root, 'js/lunar.js'));

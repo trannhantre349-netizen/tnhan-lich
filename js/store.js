@@ -253,14 +253,26 @@
     const d = L.jdToDate(jd);
     return d.year + String(d.month).padStart(2, '0') + String(d.day).padStart(2, '0');
   }
+  const utf8Enc = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
+  function byteLen(s) { return utf8Enc ? utf8Enc.encode(s).length : String(s).length; }
+  // Gập dòng theo 75 BYTE UTF-8 (RFC 5545), dòng tiếp theo bắt đầu bằng 1 space
   function foldLine(line) {
-    // RFC 5545: gập dòng >75 octets — đơn giản hóa: gập theo ký tự an toàn
-    if (line.length <= 75) return line;
+    if (byteLen(line) <= 75) return line;
     const parts = [];
-    let rest = line;
-    parts.push(rest.slice(0, 75));
-    rest = rest.slice(75);
-    while (rest.length) { parts.push(' ' + rest.slice(0, 74)); rest = rest.slice(74); }
+    let cur = '';
+    let curBytes = 0;
+    for (const ch of String(line)) {
+      const b = byteLen(ch);
+      if (cur && curBytes + b > 75) {
+        parts.push(cur);
+        cur = ' ' + ch;
+        curBytes = 1 + b;
+      } else {
+        cur += ch;
+        curBytes += b;
+      }
+    }
+    parts.push(cur);
     return parts.join('\r\n');
   }
 

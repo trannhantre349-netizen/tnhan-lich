@@ -1,7 +1,7 @@
 /* TNhan Lịch — mobile-first 390px, cỡ chữ lớn cho người lớn tuổi.
    Theme qua data-theme="light|dark" + prefers-color-scheme; cỡ chữ qua data-font="md|lg|xl". */
 
-html { scroll-padding-top: 118px; }
+html { scroll-padding-top: 212px; }
 
 :root {
   --bg: #f4f7fb;
@@ -181,6 +181,15 @@ input, select, textarea { font-family: inherit; font-size: inherit; }
   max-width: 720px; margin: 0 auto; padding: 10px 14px 30px;
   color: var(--text-dim); font-size: .85em; text-align: center;
 }
+.foot-links {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center;
+  margin-top: 8px;
+}
+.foot-links a {
+  color: var(--link); font-weight: 600; text-decoration: none;
+  min-height: 32px; display: inline-flex; align-items: center;
+}
+.foot-links a:hover { text-decoration: underline; }
 
 /* ---------- Cards ---------- */
 .card, .bloc {

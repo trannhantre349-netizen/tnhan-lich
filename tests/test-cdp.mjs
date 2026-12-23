@@ -441,14 +441,57 @@ async function main() {
     // dọn lại state test
     await ev(`TNhanStore.clearEvents();localStorage.removeItem('tnhan_lich_v1_deleted_repo_ids');true`);
 
+    // ===== v4.1: ngày 30 Âm rơi vào tháng thiếu (chỉ 29 ngày) → lùi về 29 =====
+    // Âm 30/12, từ 1/2/2024 → lần kế là năm âm 2024 (tháng Chạp chỉ 29 ngày, ngày 29 = 28/1/2025)
+    const occ30 = await ev(`TNhanStore.nextOccurrence(${JSON.stringify({ id: 't30', title: 'Giỗ 30/12', calendarType: 'lunar', day: 30, month: 12, year: null, isLeap: false, category: 'memorial', note: '', createdAt: '', updatedAt: 1 })}, TNhanLunar.jdFromDate(15,2,2024))`);
+    const lunCheck = occ30 && occ30.jd ? await ev(`(function(){var lu=TNhanLunar.solarToLunar(${occ30.day},${occ30.month},${occ30.year});return lu.day+'/'+lu.month+'/'+lu.year})()`) : null;
+    rep('ngày 30 âm tháng thiếu → lùi về 29 (không nhảy mùng 1)',
+      !!occ30 && occ30.adjustedTo29 === true && occ30.day === 28 && occ30.month === 1 && occ30.year === 2025 && lunCheck === '29/12/2024',
+      JSON.stringify(occ30) + ' -> âm ' + lunCheck);
+
+    // ===== v4.2: sự kiện tháng 6 âm năm 2025 (có tháng 6 nhuận) chỉ tính tháng chính =====
+    const evM6 = { id: 'm6', title: 'Giỗ 15/6', calendarType: 'lunar', day: 15, month: 6, year: null, isLeap: false, category: 'memorial', note: '', createdAt: '', updatedAt: 1 };
+    const occM6 = await ev(`TNhanStore.nextOccurrence(${JSON.stringify(evM6)}, TNhanLunar.jdFromDate(1,7,2025))`);
+    // tháng 6 thường 2025: mùng 15 = 9/7/2025; tháng 6 nhuận: mùng 15 = 8/8/2025
+    rep('tháng 6 âm 2025 mặc định bám tháng chính (9/7, không phải nhuận 8/8)',
+      !!occM6 && occM6.day === 9 && occM6.month === 7 && occM6.year === 2025,
+      JSON.stringify(occM6));
+    const icsM6 = await ev(`TNhanStore.eventToICS(${JSON.stringify(evM6)})`);
+    const veventCount = (icsM6.match(/BEGIN:VEVENT/g) || []).length;
+    rep('ICS sự kiện âm lặp: đúng 1 lần/năm (5 năm = 5 VEVENT, không đếm trùng tháng nhuận)',
+      veventCount === 5 && icsM6.indexOf('nhuận') < 0, 'VEVENT=' + veventCount);
+
+    // ===== v4.3: .ics escape \\, ; \n + CRLF + gấp dòng 75 byte UTF-8 =====
+    const evIcs = { id: 'i1', title: 'A\\B,C;D\nE ' + 'ắ'.repeat(60), calendarType: 'solar', day: 1, month: 1, year: null, isLeap: false, category: 'other', note: 'n,;\\\nốt', createdAt: '', updatedAt: 1 };
+    const icsStr = await ev(`TNhanStore.eventToICS(${JSON.stringify(evIcs)})`);
+    const enc = new TextEncoder();
+    const icsLines = String(icsStr).split('\r\n');
+    const maxBytes = Math.max.apply(null, icsLines.map((l) => enc.encode(l).length));
+    const loneLF = String(icsStr).replace(/\r\n/g, '').match(/[\r\n]/);
+    rep('ICS escape \\, \\; \\\\ \\n đúng + toàn CRLF + mọi dòng <=75 byte UTF-8',
+      String(icsStr).indexOf('A\\\\B') >= 0 && String(icsStr).indexOf('\\,C') >= 0 && String(icsStr).indexOf('\\;D') >= 0 && String(icsStr).indexOf('\\nE') >= 0 &&
+      !loneLF && maxBytes <= 75 && String(icsStr).indexOf('BEGIN:VCALENDAR') === 0,
+      'maxBytes=' + maxBytes + ' loneBreak=' + (loneLF ? loneLF[0] : 'none'));
+
+    // ===== v4.4: footer 4 link chéo + thuộc tính bảo mật + không tràn =====
+    const footLinks = await ev(`(function(){return [].slice.call(document.querySelectorAll('.foot-links a')).map(function(a){return {href:a.getAttribute('href'),target:a.target,rel:a.rel}})})()`);
+    const footOk = Array.isArray(footLinks) && footLinks.length === 4 &&
+      footLinks.every((a) => a.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel)) &&
+      ['tnhan-garden', 'tnhan-office', 'tnhan-pdf', 'tnhan-rescue'].every((app) => footLinks.some((a) => a.href.indexOf('/' + app + '/') >= 0));
+    rep('footer có đủ 4 link app TNhan, target=_blank rel=noopener noreferrer', !!footOk, JSON.stringify(footLinks));
+
+    // ===== v4.5: scroll-padding-top khớp chiều cao .sticky-head (390px, cỡ xl) =====
+    const sh = await ev(`(function(){var el=document.querySelector('.sticky-head');if(!el)return null;var cs=getComputedStyle(document.documentElement);return {h:Math.ceil(el.getBoundingClientRect().height),pad:parseInt(cs.scrollPaddingTop,10)||0}})()`);
+    rep('scroll-padding-top khớp chiều cao .sticky-head ở cỡ xl', !!sh && Math.abs(sh.pad - sh.h) <= 8, JSON.stringify(sh));
+
     // ===== Service Worker cache =====
     const cacheKeys = await waitFor(async () => {
       const ks = await ev(`caches.keys()`);
-      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v3') >= 0 ? ks : null;
+      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v4') >= 0 ? ks : null;
     }, 20000);
-    rep('SW cache tnhan-lich-v3 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
+    rep('SW cache tnhan-lich-v4 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
     if (cacheKeys) {
-      const n = await ev(`caches.open('tnhan-lich-v3').then(function(c){return c.keys()}).then(function(r){return r.length})`);
+      const n = await ev(`caches.open('tnhan-lich-v4').then(function(c){return c.keys()}).then(function(r){return r.length})`);
       rep('cache chứa đủ asset (>=15)', n >= 15, String(n));
     }
 

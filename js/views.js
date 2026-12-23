@@ -172,7 +172,7 @@
       out.push({
         kind: 'event', category: 'Gia dinh', ev,
         title: ev.title + ' (' + (CATS[ev.category] || '') + ')',
-        when: occ.label + (occ.adjustedTo29 ? ' (29)' : ''),
+        when: occ.label + (occ.adjustedTo29 ? ' (tháng thiếu, tính ngày 29)' : '') + (occ.mappedFromLeap ? ' (không có tháng nhuận, tính tháng thường)' : ''),
         jd: occ.jd, daysUntil: occ.daysUntil
       });
     });
@@ -254,7 +254,8 @@
         const luFrom = L.solarToLunar(...(() => { const dd = L.jdToDate(markFrom); return [dd.day, dd.month, dd.year]; })());
         for (let ly = luFrom.year - 1; ly <= luFrom.year + 2; ly++) {
           if (ev.year != null && ly !== ev.year) continue;
-          const jd = L.lunarToSolar(ev.day, ev.month, ly, !!ev.isLeap);
+          let jd = L.lunarToSolar(ev.day, ev.month, ly, !!ev.isLeap);
+          if (!jd && ev.day === 30) jd = L.lunarToSolar(29, ev.month, ly, !!ev.isLeap); // tháng thiếu: lùi về ngày 29
           if (!jd) continue;
           const j = L.jdFromDate(jd.day, jd.month, jd.year);
           put(j);
@@ -609,7 +610,7 @@
         const age = occInfo.year - ev.year;
         if (age >= 0) ageTxt = ev.category === 'birthday' ? ' · ' + age + ' tuổi' : ' · ' + age + ' năm';
       }
-      main.appendChild(h('span', 'ev-when', 'Sắp tới: ' + occInfo.label + ageTxt + (occInfo.adjustedTo29 ? ' (tháng thiếu → 29)' : '') + (occInfo.mappedFromLeap ? ' (không nhuận → tháng thường)' : '')));
+      main.appendChild(h('span', 'ev-when', 'Sắp tới: ' + occInfo.label + ageTxt + (occInfo.adjustedTo29 ? ' (tháng thiếu, tính ngày 29)' : '') + (occInfo.mappedFromLeap ? ' (không có tháng nhuận, tính tháng thường)' : '')));
     }
     row.appendChild(main);
     const acts = h('div', 'ev-actions');

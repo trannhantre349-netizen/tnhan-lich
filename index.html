@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0BABFB">
+<meta name="description" content="Lịch Vạn Niên Việt Nam: chuyển đổi Dương - Âm, Can Chi, 24 tiết khí, giờ Hoàng Đạo, đếm ngược Tết và sinh nhật. Lưu cục bộ, không quảng cáo.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TNhan Lịch — Lịch Vạn Niên &amp; Đếm ngược</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./css/style.css">
+<script src="./js/theme-init.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img src="./assets/icon.svg" alt="" width="36" height="36" class="brand-icon">
+      <div>
+        <h1 class="brand-title">TNhan Lịch</h1>
+        <p class="brand-sub">Lịch Vạn Niên Việt Nam</p>
+      </div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-search" id="btn-search" aria-label="Tìm nhanh (Ctrl+K)">
+      <span aria-hidden="true">⌕</span> Tìm
+      <kbd class="kbd">Ctrl K</kbd>
+    </button>
+    <button type="button" class="btn btn-primary" id="btn-guide">Hướng dẫn</button>
+  </div>
+</header>
+
+<nav class="tabbar" role="tablist" aria-label="Các mục chính">
+  <button type="button" class="tab is-active" role="tab" id="tab-today" data-tab="today" aria-selected="true" aria-controls="panel-today">Hôm nay</button>
+  <button type="button" class="tab" role="tab" id="tab-calendar" data-tab="calendar" aria-selected="false" aria-controls="panel-calendar">Lịch tháng</button>
+  <button type="button" class="tab" role="tab" id="tab-countdown" data-tab="countdown" aria-selected="false" aria-controls="panel-countdown">Đếm ngược</button>
+  <button type="button" class="tab" role="tab" id="tab-events" data-tab="events" aria-selected="false" aria-controls="panel-events">Kỷ niệm</button>
+  <button type="button" class="tab" role="tab" id="tab-settings" data-tab="settings" aria-selected="false" aria-controls="panel-settings">Cài đặt</button>
+</nav>
+
+<main class="main">
+  <section class="panel" id="panel-today" role="tabpanel" aria-labelledby="tab-today">
+    <details class="tool-guide">
+      <summary>Dùng khi: muốn xem nhanh ngày hôm nay, âm dương, Can Chi và giờ tốt.</summary>
+      <div class="guide-body">
+        <p><strong>Thao tác:</strong> dùng ‹ Hôm qua / Ngày mai › để lướt ngày; bấm <em>Hôm nay</em> để về ngày hiện tại.</p>
+        <p><strong>Lưu ý:</strong> giờ Hoàng Đạo / Hắc Đạo chỉ mang tính tham khảo theo lịch truyền thống, không phải lời khuyên.</p>
+      </div>
+    </details>
+    <div id="body-today"></div>
+  </section>
+
+  <section class="panel is-hidden" id="panel-calendar" role="tabpanel" aria-labelledby="tab-calendar">
+    <details class="tool-guide">
+      <summary>Dùng khi: cần xem cả tháng, tra ngày âm của từng ngày và ngày lễ.</summary>
+      <div class="guide-body">
+        <p><strong>Thao tác:</strong> bấm ‹ › để đổi tháng; bấm vào một ô ngày để xem chi tiết và thêm kỷ niệm cho ngày đó.</p>
+        <p><strong>Lưu ý:</strong> số nhỏ dưới mỗi ngày là ngày âm lịch; dấu * là tháng nhuận. Chấm đỏ = lễ, chấm vàng = mùng 1/rằm, chấm xanh = kỷ niệm.</p>
+      </div>
+    </details>
+    <div id="body-calendar"></div>
+  </section>
+
+  <section class="panel is-hidden" id="panel-countdown" role="tabpanel" aria-labelledby="tab-countdown">
+    <details class="tool-guide">
+      <summary>Dùng khi: muốn biết còn bao nhiêu ngày tới Tết, lễ hoặc sinh nhật.</summary>
+      <div class="guide-body">
+        <p><strong>Thao tác:</strong> dùng bộ lọc Tất cả / Lễ Tết / Lễ thường / Gia đình để thu gọn danh sách.</p>
+        <p><strong>Lưu ý:</strong> ngày âm được tự quy đổi sang dương lịch nên khớp với Lịch điện thoại.</p>
+      </div>
+    </details>
+    <div id="body-countdown"></div>
+  </section>
+
+  <section class="panel is-hidden" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
+    <details class="tool-guide">
+      <summary>Dùng khi: thêm, sửa hoặc xóa sinh nhật, ngày giỗ, kỷ niệm của gia đình.</summary>
+      <div class="guide-body">
+        <p><strong>Thao tác:</strong> điền tiêu đề, chọn Dương/Âm lịch, ngày-tháng(-năm tùy chọn), rồi Lưu. Nút .ics xuất từng mục ra Lịch điện thoại.</p>
+        <p><strong>Lưu ý:</strong> dữ liệu chỉ lưu trên thiết bị này. Nhớ xuất sao lưu .json ở tab Cài đặt.</p>
+      </div>
+    </details>
+    <div id="body-events"></div>
+  </section>
+
+  <section class="panel is-hidden" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
+    <details class="tool-guide">
+      <summary>Dùng khi: đổi lịch nhanh, chỉnh giao diện/cỡ chữ, sao lưu dữ liệu.</summary>
+      <div class="guide-body">
+        <p><strong>Thao tác:</strong> đổi Sáng/Tối/Hệ thống và cỡ chữ A / A+ / A++; xuất hoặc nhập file .json để sao lưu; nạp ví dụ mẫu để thử.</p>
+        <p><strong>Lưu ý:</strong> cỡ chữ "Rất lớn" phù hợp người lớn tuổi. Xóa sạch dữ liệu cần nhấn xác nhận 2 lần.</p>
+      </div>
+    </details>
+    <div id="body-settings"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Dữ liệu lưu cục bộ trên thiết bị · Không quảng cáo · Giờ tốt/xấu chỉ mang tính tham khảo theo lịch truyền thống.</p>
+</footer>
+
+<dialog id="guide-dialog" class="guide-dialog">
+  <div class="guide-dialog-inner">
+    <button type="button" class="guide-close" data-close-dialog aria-label="Đóng hướng dẫn">✕</button>
+    <h2>Hướng dẫn sử dụng TNhan Lịch</h2>
+
+    <section class="guide-sec">
+      <h3>Cam kết riêng tư</h3>
+      <ul>
+        <li>Ứng dụng <strong>không có quảng cáo</strong>, không gửi dữ liệu đi đâu.</li>
+        <li>Mọi kỷ niệm, cài đặt chỉ lưu trong <code>localStorage</code> của trình duyệt trên chính thiết bị bạn.</li>
+        <li>Lần đầu mở không tự tạo dữ liệu cá nhân — bạn tự thêm hoặc nạp ví dụ mẫu trung tính.</li>
+      </ul>
+    </section>
+
+    <section class="guide-sec">
+      <h3>Lưu ý về giờ tốt / giờ xấu</h3>
+      <p>Giờ Hoàng Đạo, Hắc Đạo và Trực ngày được tính theo quy tắc truyền thống phổ biến, <strong>chỉ mang tính tham khảo</strong>, không phải lời khuyên tâm linh hay y khoa.</p>
+    </section>
+
+    <section class="guide-sec">
+      <h3>Sao lưu &amp; chuyển sang máy người thân</h3>
+      <ol>
+        <li>Vào tab <strong>Cài đặt → Xuất sao lưu (.json)</strong> để tải file về máy.</li>
+        <li>Gửi file đó (Zalo, email, USB…) cho người thân.</li>
+        <li>Trên máy người thân, mở app → Cài đặt → <strong>Nhập file .json</strong> → chọn <em>Nhập &amp; gộp</em> hoặc <em>Nhập &amp; ghi đè</em>.</li>
+      </ol>
+    </section>
+
+    <section class="guide-sec">
+      <h3>Đặt nhắc chuông bằng Lịch điện thoại (.ics)</h3>
+      <ol>
+        <li>Vào tab <strong>Kỷ niệm</strong>, bấm nút <strong>.ics</strong> của mục cần nhắc (hoặc "Xuất tất cả").</li>
+        <li>Mở file bằng app <strong>Lịch</strong> (iPhone: thêm vào Lịch; Android: nhập vào lịch mặc định).</li>
+        <li>Mỗi mục có sẵn nhắc trước 1 ngày (VALARM). Ngày âm lịch được bung thành các ngày dương trong 5 năm tới nên điện thoại vẫn báo đúng ngày.</li>
+      </ol>
+    </section>
+
+    <section class="guide-sec">
+      <h3>Cài lên màn hình chính</h3>
+      <p><strong>iPhone:</strong> mở bằng Safari → nút <strong>Chia sẻ</strong> → <strong>Thêm vào MH chính</strong>.</p>
+      <p><strong>Android:</strong> mở bằng Chrome → menu ⋮ → <strong>Cài đặt / Thêm vào màn hình chính</strong>.</p>
+      <p>Sau khi cài, app chạy hoàn toàn offline nhờ Service Worker.</p>
+    </section>
+
+    <section class="guide-sec">
+      <h3>Đi nhanh tới các tab</h3>
+      <div class="guide-tabs">
+        <button type="button" class="btn btn-ghost" data-goto-tab="today">Hôm nay</button>
+        <button type="button" class="btn btn-ghost" data-goto-tab="calendar">Lịch tháng</button>
+        <button type="button" class="btn btn-ghost" data-goto-tab="countdown">Đếm ngược</button>
+        <button type="button" class="btn btn-ghost" data-goto-tab="events">Kỷ niệm</button>
+        <button type="button" class="btn btn-ghost" data-goto-tab="settings">Cài đặt</button>
+      </div>
+    </section>
+  </div>
+</dialog>
+
+<script src="./js/lunar.js"></script>
+<script src="./js/holidays.js"></script>
+<script src="./js/store.js"></script>
+<script src="./js/views.js"></script>
+<script src="./js/search.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>

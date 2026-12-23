@@ -1,0 +1,40 @@
+{
+  "name": "TNhan Lịch — Lịch Vạn Niên & Đếm ngược",
+  "short_name": "TNhan Lịch",
+  "description": "Lịch Vạn Niên Việt Nam: chuyển đổi Dương - Âm, Can Chi, 24 tiết khí, giờ Hoàng Đạo, đếm ngược Tết và sinh nhật. Lưu cục bộ, không quảng cáo.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef4fa",
+  "theme_color": "#0BABFB",
+  "categories": ["utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

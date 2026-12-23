@@ -350,11 +350,35 @@
     return CAN[stem] + ' ' + CHI[chiIdx];
   }
 
-  // ---- Tiết khí ----
+  // ---- Tiết khí (chỉ phục vụ hiển thị; KHÔNG đụng thuật toán lõi Âm lịch) ----
+  // Lấy mẫu kinh độ Mặt Trời ở CUỐI ngày dân sự jd (= 00:00 ICT của ngày jd+1)
+  // để ngày chứa thời điểm giao tiết mang tên tiết khí mới — khớp lịch VN.
   function termIndexAt(jd) {
-    const lambda = sunLongDeg(jd);
+    const lambda = sunLongDeg(jd + 1);
     const rel = ((lambda - 315) % 360 + 360) % 360;
     return INT(rel / 15) % 24;
+  }
+  // Chỉ số tiết khí tại thời điểm phân số x (x = jdn.f → f ngày sau 0h ICT của jdToDate)
+  function termIndexAtFrac(x) {
+    const lambda = sunLongDeg(x);
+    const rel = ((lambda - 315) % 360 + 360) % 360;
+    return INT(rel / 15) % 24;
+  }
+  // Nếu ngày dân sự jd là ngày bắt đầu tiết khí mới → 'HH:MM' giờ giao tiết (ICT); ngược lại null
+  function termStartTime(jd) {
+    const idxNow = termIndexAtFrac(jd + 1); // cuối ngày jd
+    const idxPrev = termIndexAtFrac(jd);    // đầu ngày jd (= cuối ngày jd-1)
+    if (idxNow === idxPrev) return null;
+    let lo = jd, hi = jd + 1;
+    for (let i = 0; i < 48; i++) {
+      const mid = (lo + hi) / 2;
+      if (termIndexAtFrac(mid) === idxPrev) lo = mid; else hi = mid;
+    }
+    const frac = ((lo + hi) / 2) - jd;
+    let mins = Math.round(frac * 24 * 60);
+    if (mins >= 1440) mins = 1439;
+    const hh = INT(mins / 60), mm = mins % 60;
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
   }
   function solarTerm(jd) {
     const idx = termIndexAt(jd);
@@ -411,6 +435,7 @@
       canChiYear: lunar ? canChiYear(lunar.year) : null,
       canChiMonth: lunar ? canChiMonth(lunar.month, lunar.year) : null,
       solarTerm: term.name,
+      solarTermTime: termStartTime(jd),
       nextSolarTerm: nextTerm.name,
       nextSolarTermJd: nextTerm.jd
     };
@@ -424,7 +449,7 @@
     lunarMonthStartJd, lunarMonthDays, lunarLeapInfo,
     canChiYear, canChiMonth, canChiDay, canChiHour,
     chiIndexOfDay, dayStemIndex, hourChiIndex,
-    dayHours, dayOfficial, weekday, solarTerm, nextSolarTerm, solarInfo,
+    dayHours, dayOfficial, weekday, solarTerm, nextSolarTerm, termStartTime, solarInfo,
     TZ
   };
 });

@@ -484,14 +484,32 @@ async function main() {
     const sh = await ev(`(function(){var el=document.querySelector('.sticky-head');if(!el)return null;var cs=getComputedStyle(document.documentElement);return {h:Math.ceil(el.getBoundingClientRect().height),pad:parseInt(cs.scrollPaddingTop,10)||0}})()`);
     rep('scroll-padding-top khớp chiều cao .sticky-head ở cỡ xl', !!sh && Math.abs(sh.pad - sh.h) <= 8, JSON.stringify(sh));
 
+    // ===== v5: tiết khí hiển thị đúng ngày giao tiết + giờ (HH:MM) =====
+    const termCheck = await ev(`(function(){
+      var out={};
+      [[21,12,2026],[22,12,2026],[23,12,2026],[3,2,2027],[4,2,2027],[5,2,2027]].forEach(function(a){
+        var i=TNhanLunar.solarInfo(a[0],a[1],a[2]);out[a.join('/')]=i.solarTerm+(i.solarTermTime?'('+i.solarTermTime+')':'')+'|'+i.nextSolarTerm;
+      });return out})()`);
+    rep('tiết khí đúng ngày giao tiết: 21/12=Đại tuyết, 22/12=Đông chí, 23/12=Đông chí→Tiểu hàn',
+      termCheck['21/12/2026'].indexOf('Đại tuyết') === 0 && termCheck['22/12/2026'].indexOf('Đông chí(0') === 0 &&
+      termCheck['23/12/2026'].indexOf('Đông chí|Tiểu hàn') === 0,
+      JSON.stringify(termCheck));
+    rep('tiết khí 2027: 03/02=Đại hàn, 04/02=Lập xuân(kèm giờ), 05/02=Lập xuân',
+      termCheck['3/2/2027'].indexOf('Đại hàn') === 0 && /^Lập xuân\(\d{2}:\d{2}\)/.test(termCheck['4/2/2027']) && termCheck['5/2/2027'].indexOf('Lập xuân|') === 0,
+      JSON.stringify(termCheck));
+    // hiển thị trên tab Hôm nay: chữ "Tiết khí:" chứa tên + giờ khi là ngày giao tiết
+    await goTab('today'); await sleep(300);
+    const termUi = await ev(`document.getElementById('body-today').textContent`);
+    rep('tab Hôm nay hiển thị "Tiết khí:" không vỡ layout', /Tiết khí:/.test(termUi) && (await tabOK()), '');
+
     // ===== Service Worker cache =====
     const cacheKeys = await waitFor(async () => {
       const ks = await ev(`caches.keys()`);
-      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v4') >= 0 ? ks : null;
+      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v5') >= 0 ? ks : null;
     }, 20000);
-    rep('SW cache tnhan-lich-v4 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
+    rep('SW cache tnhan-lich-v5 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
     if (cacheKeys) {
-      const n = await ev(`caches.open('tnhan-lich-v4').then(function(c){return c.keys()}).then(function(r){return r.length})`);
+      const n = await ev(`caches.open('tnhan-lich-v5').then(function(c){return c.keys()}).then(function(r){return r.length})`);
       rep('cache chứa đủ asset (>=15)', n >= 15, String(n));
     }
 

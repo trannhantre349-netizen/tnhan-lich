@@ -67,7 +67,7 @@ ok('quét CSP/XSS/zero-CDN/từ cấm/inline style hoàn tất', true);
 // --- 3. ASSETS trong service-worker.js tồn tại thật, CACHE đúng tên ---
 const sw = readFileSync(join(root, 'service-worker.js'), 'utf8');
 const m = sw.match(/const CACHE = ['"]([^'"]+)['"]/);
-ok('CACHE là tnhan-lich-v4', !!m && m[1] === 'tnhan-lich-v4', m && m[1]);
+ok('CACHE là tnhan-lich-v5', !!m && m[1] === 'tnhan-lich-v5', m && m[1]);
 const assetsBlock = sw.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/);
 let assets = [];
 if (assetsBlock) assets = [...assetsBlock[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
@@ -150,6 +150,25 @@ for (const jd of [jdOf(10, 2, 2024), jdOf(29, 1, 2025), jdOf(17, 2, 2026), jdOf(
   if (hours.length !== 12 || good !== 6 || badH !== 6) { hoursOk = false; break; }
 }
 ok('12 khung giờ: đúng 6 Hoàng Đạo + 6 Hắc Đạo mọi ngày test', hoursOk);
+
+// --- 5. v5: tiết khí hiển thị đúng ngày giao tiết (lấy mẫu cuối ngày) ---
+const termCases = [
+  ['21/12/2026', 'Đại tuyết'], ['22/12/2026', 'Đông chí'], ['23/12/2026', 'Đông chí'],
+  ['03/02/2027', 'Đại hàn'], ['04/02/2027', 'Lập xuân'], ['05/02/2027', 'Lập xuân']
+];
+termCases.forEach(([s, expect]) => {
+  const [dd, mm, yy] = s.split('/').map(Number);
+  const i = L.solarInfo(dd, mm, yy);
+  ok('tiết khí ' + s + ' = ' + expect, i.solarTerm === expect, i.solarTerm);
+});
+ok('22/12/2026 có giờ giao tiết (HH:MM)', /^\d{2}:\d{2}$/.test(L.solarInfo(22, 12, 2026).solarTermTime || ''), String(L.solarInfo(22, 12, 2026).solarTermTime));
+ok('23/12/2026 không phải ngày giao tiết (không có giờ)', L.solarInfo(23, 12, 2026).solarTermTime === null);
+ok('23/12/2026 tiết kế tiếp = Tiểu hàn', L.solarInfo(23, 12, 2026).nextSolarTerm === 'Tiểu hàn', L.solarInfo(23, 12, 2026).nextSolarTerm);
+// regression Âm lịch không đổi
+const luReg = L.solarToLunar(23, 12, 2026);
+ok('23/12/2026 vẫn = 15/11/2026 ÂL', luReg.day === 15 && luReg.month === 11 && luReg.year === 2026);
+const tetReg = L.solarToLunar(6, 2, 2027);
+ok('Tết Đinh Mùi 06/02/2027 vẫn = 1/1 Âm', tetReg.day === 1 && tetReg.month === 1 && tetReg.year === 2027);
 
 console.log('==== ' + (failCount ? 'FAIL ' + failCount : 'ALL PASS') + ' ====');
 process.exit(failCount ? 1 : 0);

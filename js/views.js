@@ -82,7 +82,7 @@
     bloc.appendChild(lunRow);
 
     const meta = h('div', 'bloc-meta');
-    meta.appendChild(h('span', '', 'Tiết khí: ' + info.solarTerm));
+    meta.appendChild(h('span', '', 'Tiết khí: ' + info.solarTerm + (info.solarTermTime ? ' (' + info.solarTermTime + ')' : '')));
     meta.appendChild(h('span', '', 'Tiết kế tiếp: ' + info.nextSolarTerm));
     if (lun.day === 1) meta.appendChild(chip('Mùng 1', 'chip-red'));
     if (lun.day === 15) meta.appendChild(chip('Rằm', 'chip-gold'));
@@ -326,7 +326,7 @@
       ['Dương lịch', dmy(d.day, d.month, d.year)],
       ['Âm lịch', lun.day + '/' + lun.month + (lun.isLeap ? ' (nhuận)' : '') + ' năm ' + lun.year],
       ['Can Chi', 'Ngày ' + info.canChiDay + ' · Tháng ' + info.canChiMonth + ' · Năm ' + info.canChiYear],
-      ['Tiết khí', info.solarTerm],
+      ['Tiết khí', info.solarTerm + (info.solarTermTime ? ' (' + info.solarTermTime + ')' : '')],
       ['Trực ngày (tham khảo)', info.dayOfficial]
     ];
     rows.forEach((r) => {

@@ -1,4 +1,4 @@
-const CACHE = "tnhan-lich-v1";
+const CACHE = "tnhan-lich-v2";
 const ASSETS = [
   "./",
   "./index.html",

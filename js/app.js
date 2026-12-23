@@ -24,8 +24,9 @@
   function goTab(tab) {
     V.state.tab = tab;
     V.render(ctx);
-    const panel = document.getElementById('panel-' + tab);
-    if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'start' });
+    // Luôn đưa khung nhìn về đầu trang, không để tabbar/header che nội dung
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (window.scrollY !== 0) window.scrollTo(0, 0);
   }
 
   function openGuide(focusTab) {

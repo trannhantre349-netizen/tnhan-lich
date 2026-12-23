@@ -271,14 +271,109 @@ async function main() {
     rep('dialog mở không tràn ngang (xl)', await tabOK());
     await key('Escape', 'Escape', 27); await sleep(200);
 
+    // ===== v2.1: nút chuyển tháng ‹ › / Hôm nay =====
+    await goTab('calendar'); await sleep(400);
+    await ev(`TNhanViews.state.calMonth={month:12,year:2026};TNhanViews.state.viewDate=null;TNhanViews.render({});true`);
+    await sleep(300);
+    const calTitle = () => ev(`document.querySelector('.cal-title').textContent`);
+    rep('lịch tháng hiển thị 12/2026', (await calTitle()).indexOf('12/2026') >= 0, await calTitle());
+    await ev(`document.querySelectorAll('.cal-arrow')[0].click()`); await sleep(300);
+    rep('bấm < về 11/2026', (await calTitle()).indexOf('11/2026') >= 0, await calTitle());
+    await ev(`document.querySelectorAll('.cal-arrow')[1].click()`); await sleep(200);
+    await ev(`document.querySelectorAll('.cal-arrow')[1].click()`); await sleep(300);
+    rep('bấm > hai lần tới 01/2027', (await calTitle()).indexOf('1/2027') >= 0, await calTitle());
+    // bấm Hôm nay → về tháng hiện tại
+    await ev(`(function(){var bs=[].slice.call(document.querySelectorAll('#body-calendar button'));var b=bs.find(function(x){return x.textContent.trim()==='Hôm nay'});if(b){b.click();return true}return false})()`);
+    await sleep(300);
+    const nowD = new Date();
+    rep('bấm Hôm nay quay về tháng hiện tại', (await calTitle()).indexOf('Tháng ' + (nowD.getMonth() + 1) + '/' + nowD.getFullYear()) >= 0, await calTitle());
+    // chọn ngày 31 rồi chuyển tháng — không nhảy cóc/crash
+    await ev(`TNhanViews.state.calMonth={month:1,year:2026};TNhanViews.state.viewDate={day:31,month:1,year:2026};TNhanViews.render({});true`);
+    await sleep(300);
+    const jd31 = await ev(`TNhanLunar.jdFromDate(31,1,2026)`);
+    await ev(`(function(){var c=document.querySelector('.cal-cell[data-jd="${jd31}"]');if(c){c.click();return true}return false})()`);
+    await sleep(300);
+    const selOk = await ev(`(function(){var c=document.querySelector('.cal-cell.cal-selected');return c?c.dataset.jd:null})()`);
+    rep('chọn ngày 31/1 tô sáng đúng ô', String(selOk) === String(jd31), String(selOk));
+    await ev(`document.querySelectorAll('.cal-arrow')[0].click()`); await sleep(300);
+    rep('sau khi chọn 31, < vẫn về 12/2025 đúng', (await calTitle()).indexOf('12/2025') >= 0, await calTitle());
+
+    // ===== v2.2: độ tương phản WCAG (dark + light) =====
+    const contrastExpr = `(function(){
+      function lum(c){var m=(c||'').match(/[\\d.]+/g);if(!m||m.length<3)return null;
+        var a=[+m[0],+m[1],+m[2]].map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});
+        return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2];}
+      function ratio(f,b){var l1=lum(f),l2=lum(b);if(l1==null||l2==null)return -1;var hi=Math.max(l1,l2),lo=Math.min(l1,l2);return (hi+0.05)/(lo+0.05);}
+      function plainCell(){var cs=[].slice.call(document.querySelectorAll('.cal-cell')).filter(function(c){return !c.classList.contains('cal-empty')&&!c.classList.contains('cal-today')&&!c.classList.contains('cal-selected')&&!c.classList.contains('cal-red')&&!c.classList.contains('cal-tiet')&&!c.classList.contains('cal-ramday')});return cs[Math.min(15,cs.length-1)];}
+      var cell=plainCell();
+      var solar=cell.querySelector('.cal-solar'),lun=cell.querySelector('.cal-lunar');
+      var cs=getComputedStyle(cell),ss=getComputedStyle(solar),ls=getComputedStyle(lun);
+      var arr=document.querySelectorAll('.cal-arrow');
+      var g0=getComputedStyle(arr[0]),g1=getComputedStyle(arr[1]);
+      var bs=getComputedStyle(document.getElementById('btn-search'));
+      var hg=getComputedStyle(document.getElementById('btn-guide'));
+      return {solar:ratio(ss.color,cs.backgroundColor),lunar:ratio(ls.color,cs.backgroundColor),
+        arrow:Math.min(ratio(g0.color,g0.backgroundColor),ratio(g1.color,g1.backgroundColor)),
+        search:ratio(bs.color,bs.backgroundColor),guide:ratio(hg.color,hg.backgroundColor)};
+    })()`;
+    await goTab('calendar'); await sleep(300);
+    const ratios = {};
+    for (const theme of ['light', 'dark']) {
+      await ev(`document.documentElement.dataset.theme='${theme}';true`);
+      await sleep(250);
+      ratios[theme] = await ev(contrastExpr);
+    }
+    await ev(`document.documentElement.removeAttribute('data-theme');true`);
+    for (const theme of ['light', 'dark']) {
+      const r = ratios[theme] || {};
+      const allOk = ['solar', 'lunar', 'arrow', 'search', 'guide'].every((k) => r[k] >= 4.5);
+      rep('tương phản >=4.5:1 mode ' + theme, allOk,
+        'solar=' + (r.solar || 0).toFixed(2) + ' lunar=' + (r.lunar || 0).toFixed(2) + ' arrow=' + (r.arrow || 0).toFixed(2) + ' search=' + (r.search || 0).toFixed(2) + ' guide=' + (r.guide || 0).toFixed(2));
+    }
+
+    // ===== v2.3: sticky header+tabbar, scrollY=0 khi đổi tab =====
+    await goTab('calendar'); await sleep(300);
+    await ev(`window.scrollTo(0,900);true`);
+    await sleep(200);
+    for (const t of ['countdown', 'events', 'settings', 'today']) {
+      await goTab(t); await sleep(350);
+      const m = await ev(`(function(){var h=document.querySelector('.topbar').getBoundingClientRect();var tb=document.querySelector('.tabbar').getBoundingClientRect();var p=document.getElementById('panel-${t}').getBoundingClientRect();return {sy:window.scrollY,tabTop:tb.top,headBottom:h.bottom,panelTop:p.top,tabBottom:tb.bottom}})()`);
+      rep('tabbar trọn vẹn dưới header + scrollY=0 (' + t + ')',
+        m.sy === 0 && m.tabTop >= m.headBottom - 1 && m.panelTop >= m.tabBottom - 1,
+        JSON.stringify(m));
+    }
+
+    // ===== Desktop 1440×900 =====
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(500);
+    rep('desktop innerWidth=1440', await ev(`window.innerWidth===1440`));
+    for (const t of ['today', 'calendar', 'countdown', 'events', 'settings']) {
+      await goTab(t); await sleep(350);
+      rep('desktop tab ' + t + ' không tràn ngang', await ev(`document.scrollingElement.scrollWidth<=window.innerWidth`));
+    }
+    // desktop: chuyển tháng vẫn hoạt động
+    await goTab('calendar'); await sleep(300);
+    await ev(`TNhanViews.state.calMonth={month:12,year:2026};TNhanViews.render({});true`);
+    await sleep(250);
+    await ev(`document.querySelectorAll('.cal-arrow')[0].click()`); await sleep(250);
+    rep('desktop nút < đổi tháng', (await calTitle()).indexOf('11/2026') >= 0, await calTitle());
+    // desktop contrast spot-check (dark)
+    await ev(`document.documentElement.dataset.theme='dark';true`); await sleep(250);
+    const dr = await ev(contrastExpr);
+    rep('desktop tương phản dark >=4.5', ['solar','lunar','arrow','search','guide'].every((k)=>(dr[k]||0)>=4.5), JSON.stringify(dr));
+    await ev(`document.documentElement.removeAttribute('data-theme');true`);
+    // quay lại mobile cho phần SW cache
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(400);
+
     // ===== Service Worker cache =====
     const cacheKeys = await waitFor(async () => {
       const ks = await ev(`caches.keys()`);
-      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v1') >= 0 ? ks : null;
+      return Array.isArray(ks) && ks.indexOf('tnhan-lich-v2') >= 0 ? ks : null;
     }, 20000);
-    rep('SW cache tnhan-lich-v1 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
+    rep('SW cache tnhan-lich-v2 tồn tại', !!cacheKeys, JSON.stringify(cacheKeys));
     if (cacheKeys) {
-      const n = await ev(`caches.open('tnhan-lich-v1').then(function(c){return c.keys()}).then(function(r){return r.length})`);
+      const n = await ev(`caches.open('tnhan-lich-v2').then(function(c){return c.keys()}).then(function(r){return r.length})`);
       rep('cache chứa đủ asset (>=14)', n >= 14, String(n));
     }
 

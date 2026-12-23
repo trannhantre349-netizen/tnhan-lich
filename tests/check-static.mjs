@@ -67,7 +67,7 @@ ok('quét CSP/XSS/zero-CDN/từ cấm/inline style hoàn tất', true);
 // --- 3. ASSETS trong service-worker.js tồn tại thật, CACHE đúng tên ---
 const sw = readFileSync(join(root, 'service-worker.js'), 'utf8');
 const m = sw.match(/const CACHE = ['"]([^'"]+)['"]/);
-ok('CACHE là tnhan-lich-v1', !!m && m[1] === 'tnhan-lich-v1', m && m[1]);
+ok('CACHE là tnhan-lich-v2', !!m && m[1] === 'tnhan-lich-v2', m && m[1]);
 const assetsBlock = sw.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/);
 let assets = [];
 if (assetsBlock) assets = [...assetsBlock[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);

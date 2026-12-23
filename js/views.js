@@ -35,6 +35,7 @@
     cdFilter: 'all',
     convResult: null
   };
+  let activeCtx = null; // ctx của lần render gần nhất (cho shiftDay/shiftMonth)
 
   function todayJd() {
     const n = new Date();
@@ -136,7 +137,7 @@
     const jd = L.jdFromDate(base.day, base.month, base.year) + delta;
     const d = L.jdToDate(jd);
     state.viewDate = { day: d.day, month: d.month, year: d.year };
-    renderAll();
+    render(activeCtx);
   }
 
   function nextTetInfo(fromJd) {
@@ -205,6 +206,10 @@
     const firstDow = (L.weekday(first) === 'Chủ Nhật') ? 6 : ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'].indexOf(L.weekday(first));
     const daysInMonth = new Date(cm.year, cm.month, 0).getDate();
     const todayJ = todayJd();
+    // Ngày đang chọn: chỉ hợp lệ khi thuộc tháng đang hiển thị (tránh 31/1 nhảy cóc sang tháng khác)
+    const selJd = (state.viewDate && state.viewDate.month === cm.month && state.viewDate.year === cm.year)
+      ? L.jdFromDate(state.viewDate.day, state.viewDate.month, state.viewDate.year)
+      : todayJ;
 
     // Sự kiện & lễ theo jd
     const marks = new Map(); // jd -> [{cls,label}]
@@ -260,16 +265,26 @@
     for (let i = 0; i < firstDow; i++) grid.appendChild(h('div', 'cal-cell cal-empty'));
     for (let day = 1; day <= daysInMonth; day++) {
       const jd = first + day - 1;
-      const cell = h('button', 'cal-cell' + (jd === todayJ ? ' cal-today' : ''), '');
-      cell.type = 'button';
-      cell.dataset.jd = String(jd);
       const lu = L.solarToLunar(day, cm.month, cm.year);
       const dow = L.weekday(jd);
+      const mk0 = marks.get(jd) || [];
+      const hasHoliday = mk0.some((mm) => mm.cls === 'mark-holiday');
+      const isM1 = lu.day === 1;
+      const isRam = lu.day === 15;
+      const cls = 'cal-cell'
+        + (jd === todayJ ? ' cal-today' : '')
+        + (jd === selJd ? ' cal-selected' : '')
+        + ((dow === 'Chủ Nhật' || hasHoliday) ? ' cal-red' : '')
+        + (isM1 ? ' cal-tiet' : '')
+        + (isRam ? ' cal-ramday' : '');
+      const cell = h('button', cls, '');
+      cell.type = 'button';
+      cell.dataset.jd = String(jd);
       const num = h('span', 'cal-solar' + (dow === 'Chủ Nhật' ? ' cal-sun' : ''), String(day));
       cell.appendChild(num);
-      const lunTxt = lu.day === 1 ? '1/' + lu.month : String(lu.day);
+      const lunTxt = isM1 ? '1/' + lu.month : String(lu.day);
       cell.appendChild(h('span', 'cal-lunar', lunTxt + (lu.isLeap ? '*' : '')));
-      const mk = marks.get(jd) || [];
+      const mk = mk0;
       if (mk.length || (evMarks.get(jd) || []).length) {
         const dots = h('span', 'cal-dots');
         mk.forEach((m) => dots.appendChild(h('i', 'dot ' + m.cls)));
@@ -278,7 +293,7 @@
       }
       cell.addEventListener('click', () => {
         state.viewDate = { day, month: cm.month, year: cm.year };
-        renderDetail(jd);
+        render(activeCtx);
       });
       grid.appendChild(cell);
     }
@@ -287,7 +302,6 @@
     // Chi tiết ngày đang chọn
     const detailMount = h('div', 'cal-detail');
     mount.appendChild(detailMount);
-    const selJd = state.viewDate ? L.jdFromDate(state.viewDate.day, state.viewDate.month, state.viewDate.year) : todayJ;
     renderDayDetail(detailMount, selJd, ctx);
   }
 
@@ -297,7 +311,7 @@
     if (m < 1) { m = 12; y -= 1; }
     if (m > 12) { m = 1; y += 1; }
     state.calMonth = { month: m, year: y };
-    renderAll();
+    render(activeCtx);
   }
 
   function renderDayDetail(mount, jd, ctx) {
@@ -813,6 +827,7 @@
   }
 
   function render(ctx) {
+    activeCtx = ctx;
     // ẩn/hiện panel
     ['today', 'calendar', 'countdown', 'events', 'settings'].forEach((t) => {
       const p = document.getElementById('panel-' + t);
